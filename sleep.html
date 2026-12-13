@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SLEEP BGM</title>
+<style>
+  :root{ --text:#8f8873; --dim:#4d4838; --amber:#e8a33d; --teal:#4fa8a0; }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{
+    margin:0; height:100%; background:#000; color:var(--text);
+    font-family:-apple-system, 'Hiragino Sans', sans-serif;
+    -webkit-user-select:none; user-select:none;
+  }
+  .stage{
+    min-height:100dvh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:22px; padding:24px;
+  }
+  .title{ font-size:13px; letter-spacing:0.28em; color:var(--dim); }
+  .frame{
+    width:min(480px, 86vw); aspect-ratio:16/9;
+    border-radius:12px; overflow:hidden; background:#0a0a08;
+    opacity:0.55;
+  }
+  .frame iframe{ width:100%; height:100%; border:0; display:block; }
+  .status{ font-size:15px; letter-spacing:0.08em; min-height:1.4em; text-align:center; }
+  .status b{ color:var(--teal); font-weight:600; }
+  .row{ display:flex; gap:14px; flex-wrap:wrap; justify-content:center; }
+  button, a.btn{
+    font:inherit; font-size:17px; font-weight:700; color:#16150f;
+    background:var(--amber); border:0; border-radius:14px;
+    padding:16px 26px; text-decoration:none; cursor:pointer;
+  }
+  a.btn.ghost, button.ghost{ background:#1c1b15; color:var(--text); font-weight:500; }
+  .foot{ font-size:10px; letter-spacing:0.3em; color:#2e2b21; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="title">KACHIDOKI — SLEEP BGM</div>
+  <div class="frame"><iframe id="yt" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+  <div class="status" id="status">読み込み中…</div>
+  <div class="row">
+    <button id="playBtn">▶ 再生スタート</button>
+    <button id="stopBtn" class="ghost">■ 停止</button>
+    <a class="btn ghost" href="./">コンソールへ戻る</a>
+  </div>
+  <div class="foot">SLEEP BGM · LOOP · v1.0</div>
+</div>
+
+<script>
+  /* ===== 設定：動画を変えるときはここのIDだけ書き換える ===== */
+  var VIDEO_ID = 'FOkSHed2XJ0';
+
+  var statusEl = document.getElementById('status');
+  var loops = 0;
+  var player = null;
+  var ready = false;
+
+  function setStatus(html){ statusEl.innerHTML = html; }
+
+  /* 埋め込みプレーヤーを、このページ（GitHub Pages）を親として読み込む。
+     直接 youtube.com/embed/ を開くとエラー153になるため、ページに埋め込む形にしている。 */
+  var params = [
+    'playlist=' + VIDEO_ID, 'loop=1', 'autoplay=1', 'playsinline=1',
+    'enablejsapi=1', 'rel=0',
+    'origin=' + encodeURIComponent(location.origin)
+  ].join('&');
+  document.getElementById('yt').src = 'https://www.youtube.com/embed/' + VIDEO_ID + '?' + params;
+
+  /* YouTube公式のIFrame Player APIを読み込む */
+  var tag = document.createElement('script');
+  tag.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(tag);
+
+  function onYouTubeIframeAPIReady(){
+    player = new YT.Player('yt', {
+      events: {
+        onReady: function(){
+          ready = true;
+          setStatus('準備OK。音が出ないときは「再生スタート」をタップ');
+          try{ player.playVideo(); }catch(e){}
+        },
+        onStateChange: function(ev){
+          if(ev.data === 1){
+            setStatus('<b>再生中</b>（繰り返し ' + loops + ' 回）');
+          }else if(ev.data === 2){
+            setStatus('一時停止中');
+          }else if(ev.data === 0){
+            /* 最後まで再生したら頭に戻す（loop指定が効かなかった場合の保険） */
+            loops++;
+            try{ player.seekTo(0, true); player.playVideo(); }catch(e){}
+          }else if(ev.data === 3){
+            setStatus('読み込み中…');
+          }
+        },
+        onError: function(ev){
+          setStatus('再生エラー（コード ' + ev.data + '）');
+        }
+      }
+    });
+  }
+
+  /* ===== 画面を消さないようにする（対応している端末のみ） =====
+     画面ロックで再生が止まるのを防ぐための保険。非対応なら何もしない。 */
+  var wakeLock = null;
+  function keepAwake(){
+    try{
+      if('wakeLock' in navigator){
+        navigator.wakeLock.request('screen').then(function(l){ wakeLock = l; }).catch(function(){});
+      }
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(!document.hidden) keepAwake();
+  });
+  keepAwake();
+
+  document.getElementById('playBtn').addEventListener('click', function(){
+    keepAwake();
+    if(ready){ try{ player.unMute(); player.playVideo(); }catch(e){} }
+  });
+  document.getElementById('stopBtn').addEventListener('click', function(){
+    if(ready){ try{ player.pauseVideo(); }catch(e){} }
+  });
+</script>
+</body>
+</html>
